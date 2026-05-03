@@ -1,0 +1,50 @@
+name: 构建 Windows EXE
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 安装 Tesseract OCR
+        run: choco install tesseract -y --no-progress
+
+      - name: 下载中文OCR语言包
+        run: |
+          $tessdata = "C:\Program Files\Tesseract-OCR\tessdata"
+          Invoke-WebRequest -Uri "https://github.com/tesseract-ocr/tessdata_fast/raw/main/chi_sim.traineddata" -OutFile "$tessdata\chi_sim.traineddata"
+
+      - name: 安装 Python 依赖
+        run: pip install -r requirements.txt
+
+      - name: PyInstaller 打包
+        run: |
+          pyinstaller --onedir --name "PDF文本提取" --hidden-import PIL.Image --hidden-import pytesseract --clean --noconfirm extract.py
+
+      - name: 复制 Tesseract 到发布目录
+        run: |
+          $dist = "dist\PDF文本提取"
+          $tess = "C:\Program Files\Tesseract-OCR"
+          New-Item -ItemType Directory -Force -Path "$dist\tesseract\tessdata"
+          Copy-Item "$tess\tesseract.exe" -Destination "$dist\tesseract\"
+          Copy-Item "$tess\*.dll" -Destination "$dist\tesseract\"
+          Copy-Item "$tess\tessdata\chi_sim.traineddata" -Destination "$dist\tesseract\tessdata\"
+          Copy-Item "$tess\tessdata\eng.traineddata" -Destination "$dist\tesseract\tessdata\"
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDF文本提取-Windows
+          path: dist\PDF文本提取
