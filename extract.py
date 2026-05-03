@@ -246,6 +246,10 @@ def write_output(results_by_file, rules, output_path, stats):
 
 
 def main():
+    if sys.platform == "win32":
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+
     # --- 交互配置 ---
     rules = collect_rules()
 
